@@ -38,7 +38,6 @@ class Users {
   Map<String, dynamic> toMap() {
     return {
       'name': name,
-      'password': password,
       'email': email,
       'cpf': cpf,
       'id': id,
