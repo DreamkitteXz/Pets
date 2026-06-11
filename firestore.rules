@@ -1,0 +1,81 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // OTP codes — acesso apenas via Cloud Functions (admin SDK)
+    match /otpCodes/{document=**} {
+      allow read, write: if false;
+    }
+
+    // Users — cada usuário acessa apenas seu próprio documento
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+
+      match /notifications/{notifId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+
+    // Pets — tutores criam e gerenciam seus próprios pets
+    // F0.4: create será endurecido para exigir ownerId == auth.uid
+    match /pets/{petId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null;
+      allow update: if request.auth != null
+        && (resource.data.createdBy == request.auth.uid
+            || resource.data.ownerId == request.auth.uid);
+      allow delete: if request.auth != null
+        && resource.data.ownerId == request.auth.uid;
+
+      // F0.2: subcollection weights — apenas o dono do pet pai
+      match /weights/{wid} {
+        allow read, write: if request.auth != null
+          && get(/databases/$(database)/documents/pets/$(petId)).data.ownerId
+             == request.auth.uid;
+      }
+    }
+
+    // Vaccines — tutores criam; vet ou tutor dono podem atualizar
+    // F0.3: update será endurecido para restringir campos que o tutor pode alterar
+    // F2.2: create será restrito a veterinários (após App migrar para Cloud Function)
+    match /vaccines/{vaccineId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null;
+      allow update: if request.auth != null
+        && (resource.data.veterinarianId == request.auth.uid
+            || resource.data.ownerId == request.auth.uid);
+      allow delete: if request.auth != null
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    // Appointments — autenticado pode ler/criar/atualizar
+    // F0.4: create verificará tutorId ou veterinarianId == auth.uid
+    match /appointments/{appointmentId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null;
+      allow update, delete: if request.auth != null;
+    }
+
+    // Clinics — leitura pública para autenticados (sem escrita pelo App/Website)
+    match /clinics/{clinicId} {
+      allow read: if request.auth != null;
+    }
+
+    // F0.2: Deworming — apenas o dono do registro pode criar/alterar/deletar
+    match /deworming/{id} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.ownerId == request.auth.uid;
+      allow update, delete: if request.auth != null
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    // F0.2: pending_vaccines — conservador enquanto decisão de produto não sai
+    // TODO(F2.2): decidir manter/descontinuar pending_vaccines (hoje sem consumidor)
+    match /pending_vaccines/{id} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null;
+      allow update, delete: if request.auth != null;
+    }
+  }
+}

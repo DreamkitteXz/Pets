@@ -1,0 +1,13 @@
+{
+  "name": "firestore-rules-tests",
+  "version": "1.0.0",
+  "description": "Testes das Security Rules do Firestore — Pets App",
+  "scripts": {
+    "test": "mocha --timeout 15000 firestore.rules.test.js",
+    "test:emulator": "firebase emulators:exec --only firestore 'npm test'"
+  },
+  "dependencies": {
+    "@firebase/rules-unit-testing": "^3.0.1",
+    "mocha": "^10.4.0"
+  }
+}
