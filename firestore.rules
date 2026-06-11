@@ -17,10 +17,11 @@ service cloud.firestore {
     }
 
     // Pets — tutores criam e gerenciam seus próprios pets
-    // F0.4: create será endurecido para exigir ownerId == auth.uid
+    // F0.4: create exige ownerId == auth.uid — VULN-07 / Rec #6 (parte segura)
     match /pets/{petId} {
       allow read: if request.auth != null;
-      allow create: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.ownerId == request.auth.uid;
       allow update: if request.auth != null
         && (resource.data.createdBy == request.auth.uid
             || resource.data.ownerId == request.auth.uid);
@@ -54,11 +55,13 @@ service cloud.firestore {
         && resource.data.ownerId == request.auth.uid;
     }
 
-    // Appointments — autenticado pode ler/criar/atualizar
-    // F0.4: create verificará tutorId ou veterinarianId == auth.uid
+    // Appointments — criador deve ser o tutorId ou veterinarianId do documento
+    // F0.4: VULN-07 / Rec #6 (parte segura)
     match /appointments/{appointmentId} {
       allow read: if request.auth != null;
-      allow create: if request.auth != null;
+      allow create: if request.auth != null
+        && (request.resource.data.tutorId == request.auth.uid
+            || request.resource.data.veterinarianId == request.auth.uid);
       allow update, delete: if request.auth != null;
     }
 
