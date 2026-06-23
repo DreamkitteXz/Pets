@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:pet_app/models/onboarding_info.dart';
 import 'package:pet_app/screens/components/logo.dart';
-import 'package:carousel_slider/carousel_slider.dart';
+import 'package:carousel_slider/carousel_slider.dart' as carousel;
 import 'package:pet_app/screens/auth/login_screen.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 
@@ -78,7 +78,7 @@ class OnboardingCarousel extends StatefulWidget {
 
 class _OnboardingCarouselState extends State<OnboardingCarousel> {
   int activeIndex = 0;
-  final CarouselController controller = CarouselController();
+  final carousel.CarouselController controller = carousel.CarouselController();
   final List<Color> dotsColors = [
     const Color(0xFFF29301),
     const Color(0xFF4A406E),
@@ -92,9 +92,9 @@ class _OnboardingCarouselState extends State<OnboardingCarousel> {
         // CARROSSEL COM TAMANHO AJUSTADO PARA EVITAR OVERFLOW
         SizedBox(
           height: MediaQuery.of(context).size.height * 0.5,
-          child: CarouselSlider(
+          child: carousel.CarouselSlider(
             carouselController: controller,
-            options: CarouselOptions(
+            options: carousel.CarouselOptions(
               height: double.infinity,
               viewportFraction: 1.0,
               enableInfiniteScroll: false,
