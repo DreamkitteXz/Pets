@@ -8,6 +8,8 @@ import logger from '../../../utils/logger';
 import { normalizeStatus } from '../../../utils/vaccineStatus';
 import { toDate } from '../../../utils/dates';
 import { formatClinicAddress } from '../../../hooks/useClinicOptions';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 
 const updateVaccineStatusFn = httpsCallable(functions, 'updateVaccineStatus', { timeout: 15000 });
 
@@ -80,29 +82,23 @@ const VaccineDetailsModal = ({ isOpen, onClose, vaccine }) => {
     fetchUserInfo();
   }, [user]);
 
+  // Mapa do local da foto: Leaflet + OpenStreetMap (gratuito, sem chave), o
+  // mesmo da tela Clínicas. O Google Maps que estava aqui usava uma chave de um
+  // projeto sem faturamento e não carregava.
   useEffect(() => {
-    if (isMetadataModalOpen && vaccine?.labelImageMetadata?.location) {
-      try {
-        const { latitude, longitude } = vaccine.labelImageMetadata.location;
-        if (!window.google?.maps) {
-          console.error('Google Maps not loaded');
-          return;
-        }
-
-        const map = new window.google.maps.Map(mapRef.current, {
-          center: { lat: latitude, lng: longitude },
-          zoom: 15,
-        });
-
-        new window.google.maps.Marker({
-          position: { lat: latitude, lng: longitude },
-          map,
-          title: "Local da Foto",
-        });
-      } catch (error) {
-        console.error('Error initializing map:', error);
-      }
-    }
+    const loc = vaccine?.labelImageMetadata?.location;
+    if (!isMetadataModalOpen || !loc || !mapRef.current) return undefined;
+    const { latitude, longitude } = loc;
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return undefined;
+    const map = L.map(mapRef.current, { scrollWheelZoom: false }).setView([latitude, longitude], 15);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>',
+    }).addTo(map);
+    L.circleMarker([latitude, longitude], { radius: 9, color: '#ffffff', weight: 2, fillColor: '#0A84FF', fillOpacity: 1 })
+      .bindTooltip('Local da foto', { direction: 'top', offset: [0, -8] })
+      .addTo(map);
+    return () => map.remove();
   }, [isMetadataModalOpen, vaccine?.labelImageMetadata?.location]);
 
   if (!isOpen || !vaccine || !currentUser) return null;
@@ -111,7 +107,9 @@ const VaccineDetailsModal = ({ isOpen, onClose, vaccine }) => {
   // Contrato único de validação: validationDetails.vetValidation.* (formato aninhado).
   const vetVal = vaccine.validationDetails?.vetValidation || {};
   const showValidationInfo = ['approved', 'rejected'].includes(normalizeStatus(vaccine.status));
-  const canValidate = !vetVal.status || vetVal.status === 'pending';
+  // Só registro PENDENTE vai para validação — um já aprovado/rejeitado sem o
+  // bloco vetValidation (registros antigos) mostrava o formulário por engano.
+  const canValidate = normalizeStatus(vaccine.status) === 'pending' && (!vetVal.status || vetVal.status === 'pending');
 
   const formatDate = (date) => {
     const d = toDate(date);
