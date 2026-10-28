@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../../../config/firebase';
 import { useAuth } from '../../../context/AuthContext';
 import { validateCPF, validateCRMV, formatCPF, formatCEP } from '../../../utils/validation';
 import { lookupCEP } from '../../../services/addressService';
 import { Stethoscope, User, ChevronDown, ChevronUp, AlertCircle } from 'lucide-react';
+import { LEGAL_VERSION } from '../../../legal/legalTexts';
 
 const SPECIALTIES = [
   'Pequenos Animais', 'Grandes Animais', 'Pets Exóticos', 'Aves',
@@ -116,6 +117,7 @@ const CompleteProfileModal = () => {
   const [cepLoading, setCepLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [legalOk, setLegalOk] = useState(false);
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
   const setAddr = (k, v) => setForm(f => ({ ...f, address: { ...f.address, [k]: v } }));
@@ -156,7 +158,7 @@ const CompleteProfileModal = () => {
 
   const handleSubmit = async (ev) => {
     ev.preventDefault();
-    if (!role || !validate()) return;
+    if (!role || !validate() || !legalOk) return;
     setSaving(true);
     setSubmitError('');
 
@@ -168,6 +170,9 @@ const CompleteProfileModal = () => {
       role,
       profileCompleted: true,
       status: 'active',
+      // Aceite dos Termos e da Política (LGPD): versão e data ficam no perfil.
+      legalTermsVersion: LEGAL_VERSION,
+      legalAcceptedAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
     const payload = role === 'veterinarian'
@@ -327,6 +332,16 @@ const CompleteProfileModal = () => {
                 )}
               </div>
 
+              <label className="flex items-start gap-2.5 cursor-pointer" style={{ fontSize: '14px', color: 'var(--text-primary)', lineHeight: 1.5 }}>
+                <input type="checkbox" checked={legalOk} onChange={(e) => setLegalOk(e.target.checked)}
+                  aria-label="Aceito os Termos de Uso e a Política de Privacidade" className="mt-1 w-4 h-4 flex-shrink-0" />
+                <span>
+                  Li e aceito os{' '}
+                  <Link to="/termos" target="_blank" className="font-semibold" style={{ color: 'var(--apple-blue)' }}>Termos de Uso</Link> e a{' '}
+                  <Link to="/privacidade" target="_blank" className="font-semibold" style={{ color: 'var(--apple-blue)' }}>Política de Privacidade</Link>.
+                </span>
+              </label>
+
               {submitError && (
                 <div className="flex items-center gap-2 px-3 py-2.5 rounded-[10px]"
                   style={{ background: 'rgba(255,59,48,0.08)', color: 'var(--apple-red)', fontSize: '13px' }}>
@@ -334,9 +349,9 @@ const CompleteProfileModal = () => {
                 </div>
               )}
 
-              <button type="submit" disabled={saving}
+              <button type="submit" disabled={saving || !legalOk}
                 className="w-full rounded-[12px] font-semibold transition-opacity duration-150"
-                style={{ height: '50px', fontSize: '16px', color: '#fff', background: 'var(--apple-blue)', opacity: saving ? 0.6 : 1, cursor: saving ? 'default' : 'pointer' }}>
+                style={{ height: '50px', fontSize: '16px', color: '#fff', background: 'var(--apple-blue)', opacity: saving || !legalOk ? 0.6 : 1, cursor: saving || !legalOk ? 'default' : 'pointer' }}>
                 {saving ? 'Salvando...' : 'Concluir e acessar'}
               </button>
             </>

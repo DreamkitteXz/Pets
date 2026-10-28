@@ -261,6 +261,83 @@ function RemindersCard() {
   );
 }
 
+const privacyFn = httpsCallable(functions, 'adminPrivacyRequests', { timeout: 60000 });
+
+// Pedidos de exclusão de conta (LGPD). Executar apaga login e cadastro; o
+// prontuário fica pelo prazo do CFMV.
+function PrivacyRequestsCard() {
+  const [items, setItems] = useState(null);
+  const [error, setError] = useState('');
+  const [busyId, setBusyId] = useState(null);
+
+  const load = useCallback(async () => {
+    setError('');
+    try {
+      const { data } = await privacyFn({ action: 'list' });
+      setItems(data.requests);
+    } catch (err) {
+      setError(err?.message || 'Não foi possível carregar.');
+    }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const act = async (r, action) => {
+    let note = '';
+    if (action === 'fulfill') {
+      if (!window.confirm(`Excluir a conta de ${r.name || r.email}? O login e os dados de cadastro serão apagados (o prontuário fica). Não dá para desfazer.`)) return;
+    } else {
+      note = window.prompt('Motivo da recusa (o titular deve ser informado):') || '';
+      if (note.trim().length < 5) return;
+    }
+    setBusyId(r.id);
+    try {
+      await privacyFn({ action, id: r.id, note });
+      await load();
+    } catch (err) {
+      setError(err?.message || 'Não foi possível concluir.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const open = (items || []).filter((r) => r.status === 'open');
+  return (
+    <section className="rounded-[18px] p-4 md:p-5 flex flex-col gap-3"
+      style={{ background: 'var(--surface-grouped-secondary)', boxShadow: '0 1px 3px rgba(0,0,0,0.06)' }}>
+      <div>
+        <h2 className="font-semibold" style={{ fontSize: '16px', color: 'var(--text-primary)' }}>
+          Pedidos de privacidade {open.length > 0 && <span style={{ color: 'var(--apple-orange)' }}>({open.length} em aberto)</span>}
+        </h2>
+        <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>Exclusões de conta pedidas pelos titulares (LGPD). Responder em até 15 dias.</p>
+      </div>
+      {error && <p style={{ fontSize: '13px', color: 'var(--apple-red)' }}>{error}</p>}
+      {items && items.length === 0 && <p style={{ fontSize: '13px', color: 'var(--text-tertiary)' }}>Nenhum pedido.</p>}
+      {(items || []).map((r) => (
+        <div key={r.id} className="flex flex-col md:flex-row md:items-center md:justify-between gap-2 rounded-[12px] px-3.5 py-3"
+          style={{ background: 'var(--surface-secondary)', fontSize: '13px', color: 'var(--text-primary)' }}>
+          <div className="min-w-0">
+            <div className="font-semibold truncate">{r.name || '(sem nome)'} · {r.email} · {r.role === 'veterinarian' ? 'veterinário' : 'tutor'}</div>
+            <div style={{ color: 'var(--text-secondary)' }}>
+              {fmtDateTime(r.createdAt)} · {r.status === 'open' ? 'em aberto' : r.status === 'fulfilled' ? 'conta excluída' : 'recusado'}
+              {r.reason ? ` · “${r.reason}”` : ''}{r.note ? ` · nota: ${r.note}` : ''}
+            </div>
+          </div>
+          {r.status === 'open' && (
+            <div className="flex gap-2 flex-shrink-0">
+              <button type="button" onClick={() => act(r, 'reject')} disabled={!!busyId} className="px-3 py-1.5 rounded-[9px] font-semibold"
+                style={{ fontSize: '13px', color: 'var(--text-primary)', background: 'var(--surface-grouped-secondary)' }}>Recusar</button>
+              <button type="button" onClick={() => act(r, 'fulfill')} disabled={!!busyId} className="px-3 py-1.5 rounded-[9px] font-semibold"
+                style={{ fontSize: '13px', color: '#fff', background: 'var(--apple-red)', opacity: busyId === r.id ? 0.5 : 1 }}>
+                {busyId === r.id ? 'Excluindo…' : 'Excluir conta'}
+              </button>
+            </div>
+          )}
+        </div>
+      ))}
+    </section>
+  );
+}
+
 export default function AdminVets() {
   const navigate = useNavigate();
   const [tab, setTab] = useState('pending');
@@ -369,6 +446,8 @@ export default function AdminVets() {
       )}
 
       <RemindersCard />
+
+      <PrivacyRequestsCard />
 
       {data.audit?.length > 0 && (
         <section className="mt-2">

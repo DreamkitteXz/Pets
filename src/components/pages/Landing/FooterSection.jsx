@@ -67,6 +67,11 @@ const FooterSection = () => {
         }}
       >
         © {new Date().getFullYear()} {BRAND_NAME}. Todos os direitos reservados.
+        <span className="ml-3">
+          <Link to="/termos" className="landing-footer-link">Termos de Uso</Link>
+          <span aria-hidden="true"> · </span>
+          <Link to="/privacidade" className="landing-footer-link">Política de Privacidade</Link>
+        </span>
       </p>
     </div>
   </footer>

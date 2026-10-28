@@ -1497,3 +1497,134 @@ exports.adminRunChatDigest = onCall(
     return runChatEmailDigest({ now: new Date(Date.now() + advance * 60000) });
   }
 );
+
+/* ── LGPD: direitos do titular (art. 18) ─────────────────────────────────────
+ *
+ *  • exportMyData — portabilidade/acesso: os dados do próprio usuário em JSON.
+ *  • requestAccountDeletion — registra o pedido (privacy_requests); a
+ *    administração executa em adminPrivacyRequests.
+ *  • A exclusão remove o login e os dados de cadastro, mas MANTÉM o prontuário
+ *    (vacinas, consultas, pesagens, mensagens clínicas) pelo prazo do CFMV
+ *    (Res. 1.321/2020: 5 anos após o último atendimento) — art. 16, I da LGPD.
+ */
+
+// Timestamp → ISO em qualquer profundidade (o JSON exportado é legível).
+function plain(v) {
+  if (v && typeof v.toDate === 'function') return v.toDate().toISOString();
+  if (Array.isArray(v)) return v.map(plain);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plain(x)]));
+  return v;
+}
+const docsOf = (snap) => snap.docs.map((d) => ({ id: d.id, ...plain(d.data()) }));
+
+exports.exportMyData = onCall(
+  { region: 'southamerica-east1', timeoutSeconds: 120 },
+  async (request) => {
+    if (!request.auth) throw new HttpsError('unauthenticated', 'Autenticação necessária.');
+    const uid = request.auth.uid;
+    const userRef = db.collection('users').doc(uid);
+    const user = (await userRef.get()).data() || {};
+    const role = user.role || null;
+
+    const out = {
+      geradoEm: new Date().toISOString(),
+      aviso: 'Cópia dos seus dados no Pets (LGPD, art. 18). Arquivos (fotos/PDFs) estão listados pelo nome; baixe-os pelo site.',
+      perfil: plain(user),
+      notificacoes: docsOf(await userRef.collection('notifications').get()),
+    };
+
+    if (role === 'tutor') {
+      const pets = await db.collection('pets').where('ownerId', '==', uid).get();
+      out.pets = await Promise.all(pets.docs.map(async (p) => ({
+        id: p.id,
+        ...plain(p.data()),
+        consultas: docsOf(await p.ref.collection('consultas').get()),
+        pesos: docsOf(await p.ref.collection('pesos').get()),
+      })));
+      out.vacinas = docsOf(await db.collection('vaccines').where('ownerId', '==', uid).get());
+      out.vermifugos = docsOf(await db.collection('deworming').where('ownerId', '==', uid).get());
+    }
+    if (role === 'veterinarian') {
+      out.clinicas = docsOf(await db.collection('clinics').where('veterinarians', 'array-contains', uid).get())
+        .map(({ id, name, cnpj, address }) => ({ id, name, cnpj, address }));
+    }
+
+    const conversas = await db.collection('conversas').where(role === 'tutor' ? 'tutorId' : 'vetId', '==', uid).get();
+    out.conversas = await Promise.all(conversas.docs.map(async (c) => ({
+      id: c.id,
+      ...plain(c.data()),
+      mensagens: (await c.ref.collection('mensagens').orderBy('createdAt').get()).docs.map((m) => {
+        const d = m.data();
+        return { id: m.id, senderId: d.senderId, texto: d.texto, tipo: d.tipo, anexo: d.anexo ? { name: d.anexo.name, contentType: d.anexo.contentType } : null, createdAt: plain(d.createdAt) };
+      }),
+    })));
+
+    logger.info('lgpd: exportação', { uid });
+    return out;
+  }
+);
+
+exports.requestAccountDeletion = onCall(
+  { region: 'southamerica-east1' },
+  async (request) => {
+    if (!request.auth) throw new HttpsError('unauthenticated', 'Autenticação necessária.');
+    const uid = request.auth.uid;
+    const open = await db.collection('privacy_requests').where('uid', '==', uid).where('status', '==', 'open').limit(1).get();
+    if (!open.empty) return { requestId: open.docs[0].id, already: true };
+    const u = (await db.collection('users').doc(uid).get()).data() || {};
+    const ref = await db.collection('privacy_requests').add({
+      uid, type: 'deletion', status: 'open',
+      name: u.name || '', email: request.auth.token.email || u.email || '', role: u.role || '',
+      reason: String(request.data?.reason || '').trim().slice(0, 500),
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    logger.info('lgpd: pedido de exclusão', { uid, requestId: ref.id });
+    return { requestId: ref.id, already: false };
+  }
+);
+
+/* adminPrivacyRequests — { action: 'list' } | { action: 'fulfill' | 'reject', id, note } */
+exports.adminPrivacyRequests = onCall(
+  { region: 'southamerica-east1' },
+  async (request) => {
+    const actor = await requireAdmin(request);
+    const { action, id } = request.data || {};
+    if (action === 'list') {
+      const snap = await db.collection('privacy_requests').orderBy('createdAt', 'desc').limit(50).get();
+      return { requests: docsOf(snap) };
+    }
+    if (!['fulfill', 'reject'].includes(action) || typeof id !== 'string' || !id) {
+      throw new HttpsError('invalid-argument', 'Pedido inválido.');
+    }
+    const note = String(request.data?.note || '').trim().slice(0, 500);
+    if (action === 'reject' && note.length < 5) throw new HttpsError('invalid-argument', 'Explique o motivo (mínimo 5 caracteres).');
+    const reqRef = db.collection('privacy_requests').doc(id);
+    const snap = await reqRef.get();
+    if (!snap.exists || snap.data().status !== 'open') throw new HttpsError('failed-precondition', 'Pedido não está em aberto.');
+    const { uid } = snap.data();
+    if (uid === actor.uid) throw new HttpsError('permission-denied', 'Peça a outro administrador para tratar o seu pedido.');
+
+    if (action === 'fulfill') {
+      // Remove dados de cadastro e o login; o prontuário fica (guarda legal).
+      const userRef = db.collection('users').doc(uid);
+      await userRef.set({
+        name: 'Conta excluída', anonymized: true, status: 'suspended', deletedAt: FieldValue.serverTimestamp(),
+        cpf: FieldValue.delete(), phone: FieldValue.delete(), address: FieldValue.delete(),
+        emergencyContact: FieldValue.delete(), photoURL: FieldValue.delete(), email: FieldValue.delete(),
+        emailReminders: false, emailChatNotifications: false,
+      }, { merge: true });
+      const subs = await Promise.all(['fcmTokens', 'notifications'].map((c) => userRef.collection(c).get()));
+      await Promise.all(subs.flatMap((s) => s.docs.map((d) => d.ref.delete())));
+      await auth.deleteUser(uid).catch((err) => { if (err.code !== 'auth/user-not-found') throw err; });
+    }
+    await reqRef.update({
+      status: action === 'fulfill' ? 'fulfilled' : 'rejected', note,
+      handledBy: actor.uid, handledByEmail: actor.email, handledAt: FieldValue.serverTimestamp(),
+    });
+    await db.collection('admin_audit_log').add({
+      action: `privacy_${action}`, targetUid: uid, requestId: id, note,
+      actorUid: actor.uid, actorEmail: actor.email, at: FieldValue.serverTimestamp(),
+    });
+    return { status: action === 'fulfill' ? 'fulfilled' : 'rejected' };
+  }
+);

@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useUser } from '../../../hooks/useUser';
 import { useTheme } from '../../../context/ThemeContext';
-import { User, MapPin, Stethoscope, Sliders, ChevronRight } from 'lucide-react';
+import { User, MapPin, Stethoscope, Sliders, ChevronRight, Shield } from 'lucide-react';
+import PrivacySettings from './PrivacySettings';
 
 // ── Apple-style input ──────────────────────────────────────────────────────
 const Field = ({ label, children }) => (
@@ -84,6 +85,7 @@ const TABS = [
   { id: 'address',      label: 'Endereço',   icon: MapPin },
   { id: 'professional', label: 'Profissional', icon: Stethoscope },
   { id: 'system',       label: 'Sistema',    icon: Sliders },
+  { id: 'privacy',      label: 'Privacidade', icon: Shield },
 ];
 
 // ── Page ──────────────────────────────────────────────────────────────────
@@ -382,8 +384,11 @@ const Settings = () => {
               </div>
             )}
 
+            {/* LGPD: baixar dados e pedir exclusão (ações próprias, sem o "Salvar") */}
+            {activeTab === 'privacy' && <PrivacySettings />}
+
             {/* ── Action buttons ────────────────────────────────────────── */}
-            <div className="flex justify-end gap-3 mt-6">
+            <div className={`justify-end gap-3 mt-6 ${activeTab === 'privacy' ? 'hidden' : 'flex'}`}>
               <button
                 type="button"
                 className="px-5 py-2.5 rounded-[10px] font-medium transition-all duration-150 active:scale-[0.97]"

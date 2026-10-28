@@ -397,6 +397,12 @@ service cloud.firestore {
 
     // Registro dos lembretes de vencimento já enviados (evita e-mail duplicado).
     // Só a CF `sendDueReminders` / `adminRunReminders` escreve e lê.
+    // Pedidos de titulares (LGPD: exclusão de conta). Só as CFs
+    // requestAccountDeletion / adminPrivacyRequests leem e escrevem.
+    match /privacy_requests/{requestId} {
+      allow read, write: if false;
+    }
+
     match /reminder_log/{entryId} {
       allow read, write: if false;
     }
