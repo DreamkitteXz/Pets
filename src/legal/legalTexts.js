@@ -10,6 +10,12 @@
  * Resoluções CFMV 1.465/2022 (telemedicina) e 1.321/2020 (prontuário).
  */
 export const LEGAL_VERSION = 1;
+
+// Interruptor de publicação dos textos legais. Desligado (padrão) até os campos
+// [A PREENCHER] e a revisão jurídica estarem prontos: páginas /termos e
+// /privacidade ficam fora do ar e ninguém é obrigado a aceitar. Para ligar:
+// REACT_APP_LEGAL_ENABLED=true no .env e publicar o site.
+export const LEGAL_ENABLED = process.env.REACT_APP_LEGAL_ENABLED === 'true';
 export const LEGAL_UPDATED_AT = '28/10/2026';
 
 export const CONTROLLER = {

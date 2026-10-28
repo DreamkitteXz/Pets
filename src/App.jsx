@@ -10,6 +10,7 @@ import RoleRedirect from './components/auth/RoleRedirect';
 import AdminRoute from './components/auth/AdminRoute';
 import AdminVets from './components/pages/Admin/AdminVets';
 import LegalPage from './components/pages/Legal/LegalPage';
+import { LEGAL_ENABLED } from './legal/legalTexts';
 
 // Auth Pages
 import Login from './components/pages/Auth/Login/Auth';
@@ -56,8 +57,9 @@ const App = () => {
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/verify-email" element={<EmailVerification />} />
           <Route path="/unauthorized" element={<Unauthorized />} />
-          <Route path="/privacidade" element={<LegalPage kind="privacidade" />} />
-          <Route path="/termos" element={<LegalPage kind="termos" />} />
+          {/* Textos legais só no ar com o interruptor ligado (revisão jurídica pendente). */}
+          {LEGAL_ENABLED && <Route path="/privacidade" element={<LegalPage kind="privacidade" />} />}
+          {LEGAL_ENABLED && <Route path="/termos" element={<LegalPage kind="termos" />} />}
           <Route path="/" element={<Navigate to="/home" replace />} />
 
           {/* Protected Routes — auth + email verified + onboarding complete */}

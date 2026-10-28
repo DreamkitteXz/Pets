@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { httpsCallable } from 'firebase/functions';
 import { Download, Trash2, FileText, Mail, AlertTriangle, Check } from 'lucide-react';
 import { functions } from '../../../config/firebase';
-import { CONTROLLER } from '../../../legal/legalTexts';
+import { CONTROLLER, LEGAL_ENABLED } from '../../../legal/legalTexts';
 
 const exportFn = httpsCallable(functions, 'exportMyData', { timeout: 120000 });
 const deleteFn = httpsCallable(functions, 'requestAccountDeletion', { timeout: 20000 });
@@ -134,11 +134,13 @@ export default function PrivacySettings() {
       </div>
 
       <div className="rounded-[16px] p-5 flex flex-col gap-2.5" style={{ ...card, fontSize: '14px', color: 'var(--text-primary)' }}>
-        <div className="flex items-center gap-2"><FileText size={15} style={{ color: 'var(--text-tertiary)' }} />
-          <Link to="/privacidade" target="_blank" style={{ color: 'var(--apple-blue)' }}>Política de Privacidade</Link>
-          <span style={{ color: 'var(--text-tertiary)' }}>·</span>
-          <Link to="/termos" target="_blank" style={{ color: 'var(--apple-blue)' }}>Termos de Uso</Link>
-        </div>
+        {LEGAL_ENABLED && (
+          <div className="flex items-center gap-2"><FileText size={15} style={{ color: 'var(--text-tertiary)' }} />
+            <Link to="/privacidade" target="_blank" style={{ color: 'var(--apple-blue)' }}>Política de Privacidade</Link>
+            <span style={{ color: 'var(--text-tertiary)' }}>·</span>
+            <Link to="/termos" target="_blank" style={{ color: 'var(--apple-blue)' }}>Termos de Uso</Link>
+          </div>
+        )}
         <div className="flex items-center gap-2"><Mail size={15} style={{ color: 'var(--text-tertiary)' }} />
           Encarregado de dados: <a href={`mailto:${CONTROLLER.dpoEmail}`} style={{ color: 'var(--apple-blue)' }}>{CONTROLLER.dpoEmail}</a>
         </div>

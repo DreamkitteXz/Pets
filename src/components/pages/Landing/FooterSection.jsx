@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { FONT, BRAND_NAME } from './fonts';
 import { useAuth } from '../../../context/AuthContext';
+import { LEGAL_ENABLED } from '../../../legal/legalTexts';
 
 // ─── Figma brand colors ────────────────────────────────────────────────────────
 // Footer background: #023047 (Figma node 25:548)
@@ -67,11 +68,13 @@ const FooterSection = () => {
         }}
       >
         © {new Date().getFullYear()} {BRAND_NAME}. Todos os direitos reservados.
-        <span className="ml-3">
-          <Link to="/termos" className="landing-footer-link">Termos de Uso</Link>
-          <span aria-hidden="true"> · </span>
-          <Link to="/privacidade" className="landing-footer-link">Política de Privacidade</Link>
-        </span>
+        {LEGAL_ENABLED && (
+          <span className="ml-3">
+            <Link to="/termos" className="landing-footer-link">Termos de Uso</Link>
+            <span aria-hidden="true"> · </span>
+            <Link to="/privacidade" className="landing-footer-link">Política de Privacidade</Link>
+          </span>
+        )}
       </p>
     </div>
   </footer>

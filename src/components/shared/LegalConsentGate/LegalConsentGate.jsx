@@ -5,7 +5,7 @@ import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { FileText } from 'lucide-react';
 import { db } from '../../../config/firebase';
 import { useAuth } from '../../../context/AuthContext';
-import { LEGAL_VERSION } from '../../../legal/legalTexts';
+import { LEGAL_VERSION, LEGAL_ENABLED } from '../../../legal/legalTexts';
 
 /**
  * Quem tem conta e ainda não aceitou a versão atual dos Termos e da Política
@@ -19,7 +19,7 @@ export default function LegalConsentGate() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  if (!user || !userProfile?.profileCompleted || accepted) return null;
+  if (!LEGAL_ENABLED || !user || !userProfile?.profileCompleted || accepted) return null;
   if ((userProfile.legalTermsVersion || 0) >= LEGAL_VERSION) return null;
 
   const accept = async () => {
